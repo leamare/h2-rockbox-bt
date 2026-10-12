@@ -3219,7 +3219,6 @@ static const struct {
 #endif
         {"Shutdown", dbg_shutdown },
 #ifdef HAVE_BLUETOOTH
-        { "Bluetooth test", bt_scan },
         { "Bluetooth heap info", bt_heap_info },
 #endif
 };
