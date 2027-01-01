@@ -54,6 +54,15 @@ static void power_init_axp2101(void)
     uint8_t regread;
 
     axp2101_init();
+
+    /* Stock firmware programs the TS pin as a battery NTC input with the
+     * 50 uA current source always on (register 0x50 = 0x0e) before enabling
+     * the ADCs. Rockbox enables the TS ADC and leaves 0x50 at the EFUSE
+     * default. An out-of-range TS reading pauses the battery discharge path
+     * while VBUS can still power the player. Match the stock value first.
+     * The bootloader uses this same init. */
+    i2c_reg_write1(AXP_PMU_BUS, AXP_PMU_ADDR, AXP2101_REG_TSPINCTRL, 0x0e);
+
     /* Enable required ADCs */
     axp2101_adc_set_enabled(
         (1 << AXP2101_ADC_VBAT_VOLTAGE) |

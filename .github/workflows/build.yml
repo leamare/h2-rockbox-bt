@@ -1,0 +1,82 @@
+# Builds the erosqnative bootloader and Rockbox firmware for the HiFi Walker H2.
+name: Build
+
+on:
+  push:
+    branches: [h2-v24-power, h2-bt-v24]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build erosqnative
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set the toolchain location
+        run: echo "RBDEV_PREFIX=$HOME/rbdev" >> "$GITHUB_ENV"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex texinfo zip \
+              automake autoconf libtool libtool-bin patch xz-utils bzip2
+
+      - name: Restore the MIPS toolchain
+        id: toolchain
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/rbdev
+          key: rbdev-mipsel-${{ runner.os }}-${{ hashFiles('tools/rockboxdev.sh', 'tools/toolchain-patches/**') }}
+
+      - name: Build the MIPS toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        env:
+          RBDEV_TARGET: i
+          RBDEV_DOWNLOAD: ${{ runner.temp }}/rbdev-dl
+          RBDEV_BUILD: ${{ runner.temp }}/rbdev-build
+        run: |
+          export MAKEFLAGS="-j$(nproc)"
+          cd tools
+          ./rockboxdev.sh
+
+      - name: Save the MIPS toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: ~/rbdev
+          key: ${{ steps.toolchain.outputs.cache-primary-key }}
+
+      # Dependency generation passes every source path in one command, which
+      # exceeds the kernel argument limit from a long workspace path.
+      - name: Build bootloader and firmware
+        run: |
+          export PATH="$RBDEV_PREFIX/bin:$PATH"
+          cp -a "$GITHUB_WORKSPACE" /tmp/rb
+
+          mkdir /tmp/rb/build-bl
+          cd /tmp/rb/build-bl
+          ../tools/configure --target=erosqnative --type=b
+          make -j"$(nproc)"
+          test -f bootloader.erosq
+
+          mkdir /tmp/rb/build
+          cd /tmp/rb/build
+          ../tools/configure --target=erosqnative --type=n
+          make -j"$(nproc)"
+          make zip
+          test -f rockbox.zip
+
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          cp /tmp/rb/build-bl/bootloader.erosq "$GITHUB_WORKSPACE/artifacts/"
+          cp /tmp/rb/build/rockbox.zip "$GITHUB_WORKSPACE/artifacts/"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: erosqnative-${{ github.ref_name }}-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
