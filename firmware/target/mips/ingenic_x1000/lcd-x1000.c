@@ -22,9 +22,6 @@
 #include "system.h"
 #include "kernel.h"
 #include "lcd-x1000.h"
-#ifdef EROS_QN
-#include "lcd-erosqnative.h"
-#endif
 #include "dma-ingenic.h"
 #include "irq-x1000.h"
 #include "x1000/lcd.h"
@@ -63,13 +60,6 @@ static struct lcd_dma_desc lcd_dma_desc[2];
 
 /* Shadow copy of main framebuffer, needed to avoid tearing */
 static fb_data shadowfb[LCD_HEIGHT*LCD_WIDTH] __attribute__((aligned(64)));
-#ifdef EROS_QN
-/* H2 v2.4 image sits slightly left and down, under the bezel.
- * A 2-pixel correction pushed the top and right edges off the glass.
- * panelfb is the shifted frame actually sent to the panel. */
-static fb_data panelfb[LCD_HEIGHT*LCD_WIDTH] __attribute__((aligned(64)));
-#define EROS_QN_LCD_SHIFT 1
-#endif
 
 /* Signals DMA copy to shadow FB is done */
 static volatile int fbcopy_done;
@@ -504,38 +494,6 @@ void lcd_enable(bool en)
 }
 #endif
 
-#ifdef EROS_QN
-static void lcd_prepare_panel_fb(void)
-{
-    if(eros_qn_lcd_type != EROS_QN_LCDTYPE_ILI9342C_V24) {
-        lcd_dma_desc[1].sa = PHYSADDR(shadowfb);
-        commit_dcache_range(&lcd_dma_desc[1], sizeof(lcd_dma_desc[1]));
-        return;
-    }
-
-    /* Move the image right and up so the left and bottom edges come out
-     * from under the bezel. The vacated edges are black. */
-    for(int y = 0; y < LCD_HEIGHT; ++y) {
-        fb_data* dst = &panelfb[y * LCD_WIDTH];
-        int src_y = y + EROS_QN_LCD_SHIFT;
-        if(src_y >= LCD_HEIGHT) {
-            memset(dst, 0, LCD_WIDTH * sizeof(fb_data));
-            continue;
-        }
-
-        const fb_data* src = &shadowfb[src_y * LCD_WIDTH];
-        for(int x = 0; x < EROS_QN_LCD_SHIFT; ++x)
-            dst[x] = 0;
-        memcpy(dst + EROS_QN_LCD_SHIFT, src,
-               (LCD_WIDTH - EROS_QN_LCD_SHIFT) * sizeof(fb_data));
-    }
-
-    commit_dcache_range(panelfb, sizeof(panelfb));
-    lcd_dma_desc[1].sa = PHYSADDR(panelfb);
-    commit_dcache_range(&lcd_dma_desc[1], sizeof(lcd_dma_desc[1]));
-}
-#endif
-
 void lcd_update(void)
 {
     if(!lcd_wait_frame())
@@ -543,9 +501,6 @@ void lcd_update(void)
 
     commit_dcache();
     lcd_fbcopy_dma_full();
-#ifdef EROS_QN
-    lcd_prepare_panel_fb();
-#endif
     jz_writef(LCD_MCTRL, DMA_START(1), DMA_MODE(1));
 }
 
@@ -580,8 +535,5 @@ void lcd_update_rect(int x, int y, int width, int height)
 
     commit_dcache();
     lcd_fbcopy_dma_partial(x, y, width, height);
-#ifdef EROS_QN
-    lcd_prepare_panel_fb();
-#endif
     jz_writef(LCD_MCTRL, DMA_START(1), DMA_MODE(1));
 }

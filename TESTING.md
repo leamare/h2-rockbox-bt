@@ -1,58 +1,25 @@
-# Testing the H2 v2.4 battery-power build
+# Testing the clean H2 v2.4 build (Bluetooth, LCD, battery, settings persistence)
 
-This build is for a HiFi Walker H2 with hardware revision 4 (stock firmware v2.4, PMU AXP2101). The change is in `power_init()` for the AXP2101, which runs in **both** the bootloader and Rockbox. A Rockbox-only zip is not enough if the installed bootloader still leaves the AXP2101 TS pin unconfigured: the player can die on battery before Rockbox starts. Play+Power uses that same bootloader path.
+Clean RAM-test build for HiFi Walker H2 rev4 (stock V2.4, AXP2101, ILI9342C v2.4 panel). No diagnostic lines, no colored calibration overlays, no SD PMU logger, and no software framebuffer shift (`x=0, y=0` via normal `shadowfb` DMA).
 
-Do **not** flash anything for this test. Load the bootloader into RAM with jztool.
+Relative to branch `h2-bt-v24` (`2cbe5f08`):
 
-## What you need
+- `bootloader/x1000/recovery.c`: standard recovery menu without temporary PMU/LCD debug lines.
+- `firmware/target/mips/ingenic_x1000/lcd-x1000.c`: direct `shadowfb` transfer without `panelfb` shifting; panel keeps stock v2.4 init and full `CASET`/`RASET` window from `lcd-erosqnative.c`.
+- `apps/settings.c`: on `EROS_QN`, `settings_save()` writes `config.cfg.new` immediately via `flush_config_block_callback()` instead of waiting for storage-idle. Long-press Power cuts battery via the PMIC without `clean_shutdown()`, so delayed saves were lost and theme/font reverted on next boot. On next startup Rockbox's normal `settings_load()` renames `config.cfg.new` over `config.cfg` (FAT rename supports overwrite).
 
-- The player, charged, with the SD card that already has a `.rockbox` folder
-- `jztool` and a USB cable
-- Artifacts from the GitHub Actions run on this branch:
-  - `bootloader.erosq`
-  - `rockbox.zip`
+Nothing is flashed to NAND for the RAM test. `jztool` device name is `erosq`.
 
-## Load into RAM
+```sh
+# Power off completely (hold Power ~10s if needed), disconnect USB.
+# Unpack rockbox.zip to the SD card by merging/overwriting, NOT deleting .rockbox (keep config.cfg).
+# Hold Menu, connect USB, then run:
+jztool erosq load bootloader.erosq
+```
 
-1. Unpack `rockbox.zip` onto the SD card, replacing `.rockbox`. Leave the currently installed bootloader on the player.
-2. Power the player off. Insert the SD card.
-3. Hold the key that puts the X1000 into USB boot (Menu on this family) and connect USB.
-4. Load the new bootloader into RAM only:
+In recovery select **Rockbox** (PLAY). Verify:
 
-   ```sh
-   jztool erosqnative load bootloader.erosq
-   ```
-
-   The installed bootloader in NAND is not overwritten. The next cold boot without jztool still uses the old bootloader.
-
-5. The RAM bootloader should start Rockbox from the SD card. Confirm the screen is the right way round and the player is usable.
-
-## What to observe
-
-### Unplug USB after boot
-
-With Rockbox running from the RAM-loaded bootloader, unplug the USB cable.
-
-- **Pass:** the player stays on, the screen stays lit, and the buttons still work. Open **System > Debug > Battery** (or the AXP debug screen) and confirm a normal battery voltage, not 0 mV.
-- **Fail:** the player turns off as soon as USB is removed.
-
-Leave it unplugged for at least a minute, including with the backlight on, so a delayed shutdown is not missed.
-
-### Power-on from off
-
-A cold start on battery, with no cable, still uses the bootloader stored in NAND. This RAM test cannot replace that bootloader. The TS register write is already in the RAM bootloader from the previous build; if that bootloader was only loaded with jztool, a later press of Power with the cable unplugged does not run it.
-
-After the unplug test:
-
-1. Shut the player down from the Rockbox menu, or hold Power until it turns off.
-2. Unplug USB if it is still connected.
-3. Press Power only.
-
-- If the RAM-loaded bootloader was the one that kept the battery path alive, this cold start can still fail until a bootloader with the same fix is installed. That install is a separate, later step and is not part of this safe test.
-- If the player turns on from battery with no cable, note that. If it stays dark, note that too, and whether the USB unplug test passed.
-
-Also try Play+Power with no cable only after the unplug test, and only as an observation. Original firmware lives in NAND; the RAM bootloader is gone after power-off, so this again uses the installed bootloader.
-
-## If the unplug test fails
-
-Stop. Do not flash the new bootloader. Report whether Rockbox stayed up while USB was connected, and whether the AXP debug screen showed V_bat, V_bus, and V_sys.
+1. Screen displays cleanly with `0;0` alignment and Bluetooth menu/settings are present.
+2. Unplug USB and confirm the player keeps running on battery for at least 5 minutes.
+3. Select the custom theme and font, wait a couple of seconds (or use a normal clean shutdown/reboot from Rockbox), then restart the player and confirm the theme and font are still active after reboot.
+4. Note: cold power-on without `jztool` uses the bootloader currently installed in NAND, not the RAM-loaded test bootloader. NAND installation is intentionally not part of this test.

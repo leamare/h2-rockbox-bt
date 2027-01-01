@@ -25,13 +25,6 @@
 #include "button.h"
 #include "kernel.h"
 #include <string.h>
-#ifdef EROS_QN
-#include "lcd-erosqnative.h"
-#include "power-erosqnative.h"
-#include "axp-2101.h"
-#include "i2c-async.h"
-#include "i2c-target.h"
-#endif
 
 enum {
     MENUITEM_HEADING,
@@ -159,19 +152,11 @@ static void recmenu_scroll(struct bl_list* list, int dir)
 
 void recovery_menu(void)
 {
-#ifdef EROS_QN
-    struct viewport vp = {
-        .x = 0, .y = SYSFONT_HEIGHT*3,
-        .width = LCD_WIDTH,
-        .height = LCD_HEIGHT - SYSFONT_HEIGHT*7,
-    };
-#else
     struct viewport vp = {
         .x = 0, .y = SYSFONT_HEIGHT,
         .width = LCD_WIDTH,
         .height = LCD_HEIGHT - SYSFONT_HEIGHT*5,
     };
-#endif
     lcd_init_viewport(&vp);
 
     struct bl_list* list = &recmenu_list;
@@ -182,32 +167,6 @@ void recovery_menu(void)
     while(1) {
         clearscreen();
         putcenter_y(0, "Rockbox recovery menu");
-#ifdef EROS_QN
-        /* Edge box and PMU/LCD readings: the v2.4 panel still crops the
-         * left and bottom edges, and unplugging USB still powers the player
-         * off. These lines show which init ran and whether the battery ADC
-         * is alive while USB is connected. */
-        lcd_drawrect(0, 0, LCD_WIDTH, LCD_HEIGHT);
-        /* Inset the readings: the outer pixels are visible only at an angle. */
-        lcd_putsxyf(4, SYSFONT_HEIGHT, "P%02x T%d %06x %06x",
-                    eros_qn_pmu_type & 0xff, eros_qn_lcd_type,
-                    (unsigned)eros_qn_lcd_id,
-                    (unsigned)eros_qn_lcd_id4);
-        if (eros_qn_pmu_type == EROS_QN_PMU_AXP2101) {
-            int ts = i2c_reg_read1(AXP_PMU_BUS, AXP_PMU_ADDR,
-                                   AXP2101_REG_TSPINCTRL);
-            int st = i2c_reg_read1(AXP_PMU_BUS, AXP_PMU_ADDR,
-                                   AXP2101_REG_PMU_STATUS1);
-            int st2 = i2c_reg_read1(AXP_PMU_BUS, AXP_PMU_ADDR,
-                                    AXP2101_REG_PMU_STATUS2);
-            int fet = i2c_reg_read1(AXP_PMU_BUS, AXP_PMU_ADDR,
-                                    AXP2101_REG_BATFET_CTRL);
-            lcd_putsxyf(4, SYSFONT_HEIGHT*2, "R%02x S%02x F%02x B%d Y%d",
-                        st & 0xff, st2 & 0xff, fet & 0xff,
-                        axp2101_adc_read(AXP2101_ADC_VBAT_VOLTAGE),
-                        axp2101_adc_read(AXP2101_ADC_VSYS_VOLTAGE));
-        }
-#endif
 
         /* draw the help text */
         int ypos = LCD_HEIGHT - 4*SYSFONT_HEIGHT;

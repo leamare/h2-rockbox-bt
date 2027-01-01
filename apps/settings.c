@@ -789,7 +789,13 @@ int settings_save(void)
     logf("%s", __func__);
     /* remove any oustanding status_cb we will call it in the config_block_cb */
     unregister_storage_idle_func(flush_global_status_callback, false);
+#ifdef EROS_QN
+    /* Write config.cfg.new now: long-press Power cuts battery power via PMIC
+     * without clean_shutdown(), and delayed storage-idle saves are lost. */
+    flush_config_block_callback();
+#else
     register_storage_idle_func(flush_config_block_callback);
+#endif
     return 0;
 }
 
