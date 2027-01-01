@@ -198,8 +198,12 @@ void recovery_menu(void)
                                    AXP2101_REG_TSPINCTRL);
             int st = i2c_reg_read1(AXP_PMU_BUS, AXP_PMU_ADDR,
                                    AXP2101_REG_PMU_STATUS1);
-            lcd_putsxyf(4, SYSFONT_HEIGHT*2, "50=%02x R%02x B%d Y%d",
-                        ts & 0xff, st & 0xff,
+            int st2 = i2c_reg_read1(AXP_PMU_BUS, AXP_PMU_ADDR,
+                                    AXP2101_REG_PMU_STATUS2);
+            int fet = i2c_reg_read1(AXP_PMU_BUS, AXP_PMU_ADDR,
+                                    AXP2101_REG_BATFET_CTRL);
+            lcd_putsxyf(4, SYSFONT_HEIGHT*2, "R%02x S%02x F%02x B%d Y%d",
+                        st & 0xff, st2 & 0xff, fet & 0xff,
                         axp2101_adc_read(AXP2101_ADC_VBAT_VOLTAGE),
                         axp2101_adc_read(AXP2101_ADC_VSYS_VOLTAGE));
         }
