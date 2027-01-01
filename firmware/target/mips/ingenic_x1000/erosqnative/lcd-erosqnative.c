@@ -415,6 +415,18 @@ static const uint32_t erosqnative_lcd_cmd_enable_ili9342c_v24[] = {
     LCD_INSTR_DAT,      0x2d,
     LCD_INSTR_DAT,      0x32,
     LCD_INSTR_DAT,      0x0f,
+    /* Full 320x240 window. Rockbox never sets CASET/RASET later, so the
+     * panel must be left addressing the whole frame. */
+    LCD_INSTR_CMD,      0x2a,
+    LCD_INSTR_DAT,      0x00,
+    LCD_INSTR_DAT,      0x00,
+    LCD_INSTR_DAT,      0x01,
+    LCD_INSTR_DAT,      0x3f,
+    LCD_INSTR_CMD,      0x2b,
+    LCD_INSTR_DAT,      0x00,
+    LCD_INSTR_DAT,      0x00,
+    LCD_INSTR_DAT,      0x00,
+    LCD_INSTR_DAT,      0xef,
     LCD_INSTR_END,
 };
 
@@ -508,14 +520,13 @@ void lcd_tgt_enable(bool enable)
                  * ILI9342 is used by HW1, HW2, and Surfans v3.6 "HW5" units
                  * which otherwise look like HW4 units. So key off the PMU
                  * type to decide if we need to enable color inversion or not.
-                 * H2 v2.4 reports ID4 0x009342 and needs the stock v2.4 init;
-                 * the older sequence leaves the left and bottom edges cropped.
+                 * H2 v2.4 uses the stock v2.4 init. ID4 is 0x009342 on the
+                 * reported unit, but the v2.4 path is selected for every
+                 * AXP2101 panel with this ID so a failed ID4 read cannot
+                 * fall back to the older sequence.
                  */
-                if (eros_qn_pmu_type == EROS_QN_PMU_AXP2101 &&
-                    eros_qn_lcd_id4 == 0x009342)
+                if (eros_qn_pmu_type == EROS_QN_PMU_AXP2101)
                     eros_qn_lcd_type = EROS_QN_LCDTYPE_ILI9342C_V24;
-                else if (eros_qn_pmu_type == EROS_QN_PMU_AXP2101)
-                    eros_qn_lcd_type = EROS_QN_LCDTYPE_ILI9342C_INV;
                 else
                     eros_qn_lcd_type = EROS_QN_LCDTYPE_ILI9342C;
 
