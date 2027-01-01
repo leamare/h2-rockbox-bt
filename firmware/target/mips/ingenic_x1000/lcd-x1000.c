@@ -64,10 +64,11 @@ static struct lcd_dma_desc lcd_dma_desc[2];
 /* Shadow copy of main framebuffer, needed to avoid tearing */
 static fb_data shadowfb[LCD_HEIGHT*LCD_WIDTH] __attribute__((aligned(64)));
 #ifdef EROS_QN
-/* H2 v2.4 image sits a couple of pixels left and down, under the bezel.
+/* H2 v2.4 image sits slightly left and down, under the bezel.
+ * A 2-pixel correction pushed the top and right edges off the glass.
  * panelfb is the shifted frame actually sent to the panel. */
 static fb_data panelfb[LCD_HEIGHT*LCD_WIDTH] __attribute__((aligned(64)));
-#define EROS_QN_LCD_SHIFT 2
+#define EROS_QN_LCD_SHIFT 1
 #endif
 
 /* Signals DMA copy to shadow FB is done */
