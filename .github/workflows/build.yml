@@ -77,6 +77,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: erosqnative-${{ github.ref_name }}-${{ github.sha }}
+          name: erosqnative-${{ github.sha }}
           path: artifacts/
           if-no-files-found: error
