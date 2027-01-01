@@ -188,18 +188,20 @@ void recovery_menu(void)
          * off. These lines show which init ran and whether the battery ADC
          * is alive while USB is connected. */
         lcd_drawrect(0, 0, LCD_WIDTH, LCD_HEIGHT);
-        lcd_putsxyf(0, SYSFONT_HEIGHT, "P%02x T%d %06x %06x",
+        /* Inset the readings: the outer pixels are visible only at an angle. */
+        lcd_putsxyf(4, SYSFONT_HEIGHT, "P%02x T%d %06x %06x",
                     eros_qn_pmu_type & 0xff, eros_qn_lcd_type,
                     (unsigned)eros_qn_lcd_id,
                     (unsigned)eros_qn_lcd_id4);
         if (eros_qn_pmu_type == EROS_QN_PMU_AXP2101) {
             int ts = i2c_reg_read1(AXP_PMU_BUS, AXP_PMU_ADDR,
                                    AXP2101_REG_TSPINCTRL);
-            lcd_putsxyf(0, SYSFONT_HEIGHT*2, "50=%02x B%d U%d S%d",
-                        ts & 0xff,
+            int st = i2c_reg_read1(AXP_PMU_BUS, AXP_PMU_ADDR,
+                                   AXP2101_REG_PMU_STATUS1);
+            lcd_putsxyf(4, SYSFONT_HEIGHT*2, "50=%02x R%02x B%d Y%d",
+                        ts & 0xff, st & 0xff,
                         axp2101_adc_read(AXP2101_ADC_VBAT_VOLTAGE),
-                        axp2101_adc_read(AXP2101_ADC_VBUS_VOLTAGE),
-                        axp2101_adc_read(AXP2101_ADC_TS_VOLTAGE));
+                        axp2101_adc_read(AXP2101_ADC_VSYS_VOLTAGE));
         }
 #endif
 
