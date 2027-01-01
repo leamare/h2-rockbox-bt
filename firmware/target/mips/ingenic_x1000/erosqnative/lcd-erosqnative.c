@@ -343,6 +343,81 @@ static const uint32_t erosqnative_lcd_cmd_enable_color_invert[] = {
     LCD_INSTR_END,
 };
 
+/*
+ * HiFi Walker H2 v2.4 panel. Sequence from the stock U-Boot table, which
+ * programs porch and scan registers the older ILI9342 init leaves at reset
+ * defaults. Those defaults shift the 320x240 window, so the left and bottom
+ * edges fall outside the glass. MADCTL is 0xc8 here; the older init uses 0xd8.
+ * Pixel format is forced to 16 bpp because Rockbox does not send 18 bpp.
+ */
+static const uint32_t erosqnative_lcd_cmd_enable_ili9342c_v24[] = {
+    LCD_INSTR_CMD,      0xc8,
+    LCD_INSTR_DAT,      0xff,
+    LCD_INSTR_DAT,      0x93,
+    LCD_INSTR_DAT,      0x42,
+    LCD_INSTR_CMD,      0xc0,
+    LCD_INSTR_DAT,      0x12,
+    LCD_INSTR_DAT,      0x12,
+    LCD_INSTR_CMD,      0xc1,
+    LCD_INSTR_DAT,      0x03,
+    LCD_INSTR_CMD,      0x36,
+    LCD_INSTR_DAT,      0xc8,
+    LCD_INSTR_CMD,      0x3a,
+    LCD_INSTR_DAT,      0x05,
+    LCD_INSTR_CMD,      0xc5,
+    LCD_INSTR_DAT,      0xf5,
+    LCD_INSTR_CMD,      0xb0,
+    LCD_INSTR_DAT,      0xe0,
+    LCD_INSTR_CMD,      0xb1,
+    LCD_INSTR_DAT,      0x00,
+    LCD_INSTR_DAT,      0x1b,
+    LCD_INSTR_CMD,      0xb4,
+    LCD_INSTR_DAT,      0x02,
+    LCD_INSTR_CMD,      0xb5,
+    LCD_INSTR_DAT,      0x02,
+    LCD_INSTR_DAT,      0x15,
+    LCD_INSTR_DAT,      0x53,
+    LCD_INSTR_DAT,      0x62,
+    LCD_INSTR_CMD,      0xb6,
+    LCD_INSTR_DAT,      0x0a,
+    LCD_INSTR_DAT,      0x00,
+    LCD_INSTR_DAT,      0x1d,
+    LCD_INSTR_DAT,      0x04,
+    LCD_INSTR_CMD,      0xe0,
+    LCD_INSTR_DAT,      0x00,
+    LCD_INSTR_DAT,      0x0d,
+    LCD_INSTR_DAT,      0x12,
+    LCD_INSTR_DAT,      0x02,
+    LCD_INSTR_DAT,      0x0f,
+    LCD_INSTR_DAT,      0x07,
+    LCD_INSTR_DAT,      0x38,
+    LCD_INSTR_DAT,      0x89,
+    LCD_INSTR_DAT,      0x4c,
+    LCD_INSTR_DAT,      0x06,
+    LCD_INSTR_DAT,      0x0b,
+    LCD_INSTR_DAT,      0x09,
+    LCD_INSTR_DAT,      0x2b,
+    LCD_INSTR_DAT,      0x34,
+    LCD_INSTR_DAT,      0x0f,
+    LCD_INSTR_CMD,      0xe1,
+    LCD_INSTR_DAT,      0x00,
+    LCD_INSTR_DAT,      0x0b,
+    LCD_INSTR_DAT,      0x14,
+    LCD_INSTR_DAT,      0x06,
+    LCD_INSTR_DAT,      0x14,
+    LCD_INSTR_DAT,      0x09,
+    LCD_INSTR_DAT,      0x33,
+    LCD_INSTR_DAT,      0x67,
+    LCD_INSTR_DAT,      0x47,
+    LCD_INSTR_DAT,      0x08,
+    LCD_INSTR_DAT,      0x10,
+    LCD_INSTR_DAT,      0x0d,
+    LCD_INSTR_DAT,      0x2d,
+    LCD_INSTR_DAT,      0x32,
+    LCD_INSTR_DAT,      0x0f,
+    LCD_INSTR_END,
+};
+
 #ifdef BOOTLOADER
 static const uint32_t erosqnative_lcd_of_compat_cmd[] = {
     /* Pixel Format Set */
@@ -425,7 +500,7 @@ void lcd_tgt_enable(bool enable)
             start_bitbang();
 
             eros_qn_lcd_id = lcd_readid();
-            eros_qn_lcd_id4 = lcd_read_id4(); /* informational only */
+            eros_qn_lcd_id4 = lcd_read_id4();
             switch (eros_qn_lcd_id)
             {
             case 0xE30000:
@@ -433,8 +508,13 @@ void lcd_tgt_enable(bool enable)
                  * ILI9342 is used by HW1, HW2, and Surfans v3.6 "HW5" units
                  * which otherwise look like HW4 units. So key off the PMU
                  * type to decide if we need to enable color inversion or not.
+                 * H2 v2.4 reports ID4 0x009342 and needs the stock v2.4 init;
+                 * the older sequence leaves the left and bottom edges cropped.
                  */
-                if (eros_qn_pmu_type == EROS_QN_PMU_AXP2101)
+                if (eros_qn_pmu_type == EROS_QN_PMU_AXP2101 &&
+                    eros_qn_lcd_id4 == 0x009342)
+                    eros_qn_lcd_type = EROS_QN_LCDTYPE_ILI9342C_V24;
+                else if (eros_qn_pmu_type == EROS_QN_PMU_AXP2101)
                     eros_qn_lcd_type = EROS_QN_LCDTYPE_ILI9342C_INV;
                 else
                     eros_qn_lcd_type = EROS_QN_LCDTYPE_ILI9342C;
@@ -484,6 +564,10 @@ void lcd_tgt_enable(bool enable)
         case EROS_QN_LCDTYPE_ILI9342C_INV:
             lcd_exec_commands(&erosqnative_lcd_cmd_enable_ili9342c[0]);
             lcd_exec_commands(&erosqnative_lcd_cmd_enable_color_invert[0]);
+            break;
+
+        case EROS_QN_LCDTYPE_ILI9342C_V24:
+            lcd_exec_commands(&erosqnative_lcd_cmd_enable_ili9342c_v24[0]);
             break;
 
         case EROS_QN_LCDTYPE_GC9308:

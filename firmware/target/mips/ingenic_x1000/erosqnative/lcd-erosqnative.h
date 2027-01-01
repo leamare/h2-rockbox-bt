@@ -36,5 +36,6 @@ extern int eros_qn_lcd_autodetected;
 #define EROS_QN_LCDTYPE_ILI9342C        1
 #define EROS_QN_LCDTYPE_GC9308          2
 #define EROS_QN_LCDTYPE_ILI9342C_INV    3       /* color inverted version */
+#define EROS_QN_LCDTYPE_ILI9342C_V24    4       /* H2 v2.4 panel, stock init */
 
 #endif /* __LCD_EROSQNATIVE_H__ */

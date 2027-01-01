@@ -3,7 +3,7 @@ name: Build
 
 on:
   push:
-    branches: [h2-v24-power, h2-bt-v24]
+    branches: [h2-v24-power, h2-bt-v24, cursor/h2-v24-lcd-power-5c42]
   workflow_dispatch:
 
 permissions:

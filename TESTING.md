@@ -40,7 +40,7 @@ Leave it unplugged for at least a minute, including with the backlight on, so a 
 
 ### Power-on from off
 
-A cold start on battery, with no cable, still uses the bootloader stored in NAND. This RAM test cannot replace that bootloader.
+A cold start on battery, with no cable, still uses the bootloader stored in NAND. This RAM test cannot replace that bootloader. The TS register write is already in the RAM bootloader from the previous build; if that bootloader was only loaded with jztool, a later press of Power with the cable unplugged does not run it.
 
 After the unplug test:
 
